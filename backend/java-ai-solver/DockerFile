@@ -3,8 +3,11 @@ FROM openjdk:17-jdk-slim AS build
 
 WORKDIR /app
 
-COPY pom.xml .
-COPY src ./src
+# Copy the entire project context, including pom.xml, src, mvnw, .mvn
+COPY . .
+
+# Ensure mvnw is executable
+RUN chmod +x mvnw
 
 # Build the application
 RUN ./mvnw clean install -DskipTests

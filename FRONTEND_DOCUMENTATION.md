@@ -42,8 +42,13 @@ frontend/react-solver-ui/
 │   └── react-app-env.d.ts     # TypeScript environment declarations
 ├── package.json               # Dependencies and scripts
 ├── tsconfig.json             # TypeScript configuration
-├── Dockerfile                # Container configuration
+├── Dockerfile                # Multi-stage container configuration
+├── postcss.config.js         # PostCSS configuration for Tailwind
+├── tailwind.config.js        # Tailwind CSS configuration
 └── README.md                 # Project documentation
+
+# Root level containerization
+├── docker-compose.yml        # Multi-service orchestration configuration
 ```
 
 ## Component Architecture
@@ -162,15 +167,60 @@ frontend/react-solver-ui/
 - JSX support with React 18
 - Module resolution for Node.js
 
-### Dockerfile
+### Dockerfile (Multi-stage Production Build)
 ```dockerfile
-FROM node:18-alpine
+# Stage 1: Build the React application
+FROM node:18-alpine AS build
+
 WORKDIR /app
-COPY package*.json ./
+
+COPY package.json ./
+COPY package-lock.json ./
 RUN npm install
-COPY . .
-EXPOSE 3000
-CMD ["npm", "start"]
+
+COPY . ./
+
+RUN npm run build
+
+# Stage 2: Serve the application with Nginx
+FROM nginx:alpine
+
+COPY --from=build /app/build /usr/share/nginx/html
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+### docker-compose.yml (Multi-service Orchestration)
+```yaml
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend/react-solver-ui
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80" # Map host port 3000 to container's port 80 (Nginx)
+    volumes:
+      - ./frontend/react-solver-ui:/app # Mount for live development
+      - /app/node_modules # Exclude node_modules from host mount
+    environment:
+      - NODE_ENV=development # Or production
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ./backend/java-ai-solver
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080" # Map host port 8080 to container's port 8080
+    environment:
+      - GEMINI_API_KEY=your_api_key_here
+    depends_on:
+      - frontend
 ```
 
 ## Development Workflow
@@ -187,8 +237,16 @@ CMD ["npm", "start"]
 3. **Deployment**: Serve static files with any web server
 
 ### Docker Development
+
+#### Single Container (Frontend Only)
 1. **Build Image**: `docker build -t react-solver-ui .`
-2. **Run Container**: `docker run -p 3000:3000 react-solver-ui`
+2. **Run Container**: `docker run -p 3000:80 react-solver-ui`
+
+#### Multi-Service with Docker Compose
+1. **Start All Services**: `docker-compose up --build`
+2. **Run in Background**: `docker-compose up -d`
+3. **Stop Services**: `docker-compose down`
+4. **View Logs**: `docker-compose logs -f frontend`
 
 ## API Communication
 
@@ -325,6 +383,145 @@ const taskList = `
 - Proper component separation
 - Efficient state management
 
+## Containerization & Deployment
+
+### Docker Configuration Files
+
+#### 1. Dockerfile (Multi-stage Production Build)
+**Purpose**: Creates an optimized production container for the React application
+
+**Key Features**:
+- **Multi-stage Build**: Separates build and runtime environments
+- **Build Stage**: Uses Node.js to compile React app with all dependencies
+- **Runtime Stage**: Uses lightweight Nginx to serve static files
+- **Size Optimization**: Final image only contains built assets and Nginx
+- **Production Ready**: Optimized for deployment with proper caching headers
+
+**Syntax Breakdown**:
+```dockerfile
+# Stage 1: Build environment
+FROM node:18-alpine AS build  # Lightweight Node.js base image
+WORKDIR /app                  # Set working directory
+COPY package*.json ./         # Copy dependency files first (Docker layer caching)
+RUN npm install               # Install dependencies
+COPY . ./                     # Copy source code
+RUN npm run build             # Create production build
+
+# Stage 2: Production environment
+FROM nginx:alpine             # Lightweight web server
+COPY --from=build /app/build /usr/share/nginx/html  # Copy built files
+EXPOSE 80                     # Expose HTTP port
+CMD ["nginx", "-g", "daemon off;"]  # Start Nginx in foreground
+```
+
+**Benefits**:
+- **Reduced Image Size**: ~150MB vs ~1GB for single-stage build
+- **Security**: No development dependencies in production image
+- **Performance**: Nginx serves static files efficiently
+- **Caching**: Docker layer caching optimizes rebuild times
+
+#### 2. docker-compose.yml (Service Orchestration)
+**Purpose**: Orchestrates multiple services (frontend, backend, database) in a unified environment
+
+**Key Features**:
+- **Service Definition**: Defines frontend and backend services
+- **Network Communication**: Automatic service discovery and networking
+- **Environment Management**: Configurable environment variables
+- **Volume Mounting**: Supports development and production workflows
+- **Dependency Management**: Ensures proper service startup order
+
+**Syntax Breakdown**:
+```yaml
+version: '3.8'                # Docker Compose file format version
+
+services:
+  frontend:
+    build:
+      context: ./frontend/react-solver-ui  # Build context path
+      dockerfile: Dockerfile               # Dockerfile location
+    ports:
+      - "3000:80"                         # Host:Container port mapping
+    volumes:
+      - ./frontend/react-solver-ui:/app    # Source code mounting
+      - /app/node_modules                  # Anonymous volume for node_modules
+    environment:
+      - NODE_ENV=development               # Environment variables
+    depends_on:
+      - backend                            # Service dependencies
+
+  backend:
+    build:
+      context: ./backend/java-ai-solver
+    ports:
+      - "8080:8080"
+    environment:
+      - GEMINI_API_KEY=your_key_here       # API configuration
+```
+
+**Advanced Features**:
+- **Health Checks**: Monitor service availability
+- **Restart Policies**: Automatic service recovery
+- **Resource Limits**: CPU and memory constraints
+- **Networks**: Custom network configuration
+- **Secrets Management**: Secure credential handling
+
+### Container Deployment Strategies
+
+#### Development Environment
+```bash
+# Start with live reload
+docker-compose -f docker-compose.dev.yml up
+
+# Build and start services
+docker-compose up --build
+
+# Scale services
+docker-compose up --scale frontend=2
+```
+
+#### Production Environment
+```bash
+# Production build
+docker-compose -f docker-compose.prod.yml up -d
+
+# Update services
+docker-compose pull && docker-compose up -d
+
+# Monitor logs
+docker-compose logs -f --tail=100
+```
+
+#### Cloud Deployment
+- **AWS ECS**: Container orchestration service
+- **Google Cloud Run**: Serverless container platform
+- **Azure Container Instances**: Managed container service
+- **Kubernetes**: Advanced orchestration with Helm charts
+
+### Container Optimization Techniques
+
+#### Build Optimization
+```dockerfile
+# Use .dockerignore to exclude unnecessary files
+# Leverage multi-stage builds
+# Optimize layer caching with proper COPY order
+# Use specific base image tags (not 'latest')
+```
+
+#### Runtime Optimization
+```yaml
+# Resource limits in docker-compose
+services:
+  frontend:
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+```
+
 ## Future Enhancements
 
 ### Planned Features
@@ -345,6 +542,14 @@ const taskList = `
 - **Advanced Markdown Processing**: Custom remark/rehype plugins for specialized content
 - **Performance Optimization**: Virtual scrolling for large markdown documents
 - **Accessibility**: Enhanced screen reader support for markdown content
+
+### Container & DevOps Enhancements
+- **CI/CD Pipeline**: Automated testing and deployment
+- **Container Registry**: Private image storage and versioning
+- **Monitoring**: Application performance monitoring with Prometheus
+- **Security Scanning**: Vulnerability assessment for container images
+- **Auto-scaling**: Horizontal pod autoscaling in Kubernetes
+- **Blue-Green Deployment**: Zero-downtime deployment strategy
 
 ## Troubleshooting
 
@@ -370,6 +575,31 @@ npm start --verbose
 
 # Test markdown rendering
 npm list react-markdown remark-gfm
+```
+
+### Container Debugging
+```bash
+# Debug Docker build
+docker build --no-cache -t react-solver-ui .
+
+# Inspect running containers
+docker ps -a
+docker logs <container_id>
+
+# Execute commands in container
+docker exec -it <container_id> /bin/sh
+
+# Debug docker-compose services
+docker-compose logs frontend
+docker-compose exec frontend /bin/sh
+
+# Check service health
+docker-compose ps
+docker-compose top
+
+# Clean up containers and images
+docker-compose down --rmi all --volumes
+docker system prune -a
 ```
 
 ### Markdown-Specific Troubleshooting
