@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend/react-solver-ui
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80" # Map host port 3000 to container's port 80 (Nginx)
+    volumes:
+      - ./frontend/react-solver-ui:/app # Mount for live development (optional for production builds)
+      - /app/node_modules # Exclude node_modules from host mount
+    environment:
+      - NODE_ENV=development # Or production
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ./backend/java-ai-solver
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080" # Map host port 8080 to container's port 8080
+    environment:
+      # Pass your Gemini API key here. For production, use Docker secrets or AWS Secrets Manager.
+      - GEMINI_API_KEY=AIzaSyBcu3TErkkDeO3GM8FG0our396kvTBl0SA
+      # Database environment variables if you enable persistence
+      # - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/leetcode_solver_db
+      # - SPRING_DATASOURCE_USERNAME=user
+      # - SPRING_DATASOURCE_PASSWORD=password
+    depends_on:
+      # - db # Uncomment if you add a database service
+      - frontend # Frontend depends on backend for API calls
+
+  # Uncomment and configure if you add a PostgreSQL database
+  # db:
+  #   image: postgres:13-alpine
+  #   environment:
+  #     - POSTGRES_DB=leetcode_solver_db
+  #     - POSTGRES_USER=user
+  #     - POSTGRES_PASSWORD=password
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+
+# Uncomment if you add a database service
+# volumes:
+#   postgres_data:
