@@ -17,3 +17,4 @@ public class AppConfig implements WebMvcConfigurer {
                 .allowCredentials(true);
     }
 }
+

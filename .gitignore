@@ -1,5 +1,5 @@
 # Java
-target/
+backend/java-ai-solver/target/
 *.jar
 *.war
 *.nar
@@ -20,15 +20,26 @@ target/
 Thumbs.db
 
 # Node.js
-frontend/node_modules/
-frontend/build/
-frontend/.env.local
-frontend/.env.development.local
-frontend/.env.test.local
-frontend/.env.production.local
+frontend/react-solver-ui/node_modules/
+frontend/react-solver-ui/build/
+frontend/react-solver-ui/.cache/
+frontend/react-solver-ui/.env.local
+frontend/react-solver-ui/.env.development.local
+frontend/react-solver-ui/.env.test.local
+frontend/react-solver-ui/.env.production.local
 
 # Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+backend.log
+frontend.log
+
+# Maven
+.mvn/
+mvnw
+mvnw.cmd
+
+# Package files
+package-lock.json

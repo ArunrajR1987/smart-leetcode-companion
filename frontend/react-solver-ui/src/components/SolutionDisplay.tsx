@@ -1,4 +1,6 @@
 import React from 'react';
+import ReactMarkdown from 'react-markdown'; // Import ReactMarkdown
+import remarkGfm from 'remark-gfm'; // Import remarkGfm for GitHub Flavored Markdown
 
 interface SolutionDisplayProps {
   solution: {
@@ -46,14 +48,22 @@ function SolutionDisplay({ solution }: SolutionDisplayProps) {
       {/* Explanation */}
       <div className="mb-8">
         <h4 className="text-2xl font-semibold text-gray-800 mb-3">Detailed Explanation:</h4>
-        <div className="prose max-w-none text-gray-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: solution.explanation }}>
+        {/* Use ReactMarkdown to render the explanation */}
+        <div className="prose max-w-none text-gray-700 leading-relaxed">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            {solution.explanation}
+          </ReactMarkdown>
         </div>
       </div>
 
       {/* Complexity Analysis */}
       <div>
         <h4 className="text-2xl font-semibold text-gray-800 mb-3">Time & Space Complexity:</h4>
-        <div className="prose max-w-none text-gray-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: solution.complexityAnalysis }}>
+        {/* Use ReactMarkdown to render the complexity analysis */}
+        <div className="prose max-w-none text-gray-700 leading-relaxed">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            {solution.complexityAnalysis}
+          </ReactMarkdown>
         </div>
       </div>
     </div>
