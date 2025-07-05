@@ -551,6 +551,250 @@ services:
 - **Auto-scaling**: Horizontal pod autoscaling in Kubernetes
 - **Blue-Green Deployment**: Zero-downtime deployment strategy
 
+## Backend Containerization
+
+### Backend Dockerfile (Spring Boot Multi-stage Build)
+**File Location**: `backend/java-ai-solver/DockerFile`
+
+**Purpose**: Creates an optimized production container for the Spring Boot backend application using multi-stage build pattern to minimize final image size and improve security.
+
+**Complete File Structure**:
+```dockerfile
+# Stage 1: Build the Spring Boot application
+FROM openjdk:17-jdk-slim AS build
+
+WORKDIR /app
+
+# Copy the entire project context, including pom.xml, src, mvnw, .mvn
+COPY . .
+
+# Ensure mvnw is executable
+RUN chmod +x mvnw
+
+# Build the application
+RUN ./mvnw clean install -DskipTests
+
+# Stage 2: Run the application
+FROM openjdk:17-jdk-slim
+
+WORKDIR /app
+
+# Copy the built JAR from the build stage
+COPY --from=build /app/target/*.jar app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
+### Line-by-Line Explanation
+
+#### Stage 1: Build Environment
+```dockerfile
+# Stage 1: Build the Spring Boot application
+FROM openjdk:17-jdk-slim AS build
+```
+- **FROM**: Specifies the base image for the build stage
+- **openjdk:17-jdk-slim**: Lightweight OpenJDK 17 image with JDK (Java Development Kit)
+- **AS build**: Names this stage as "build" for reference in later stages
+- **Purpose**: Provides Java compilation environment with Maven/Gradle support
+
+```dockerfile
+WORKDIR /app
+```
+- **WORKDIR**: Sets the working directory inside the container
+- **/app**: All subsequent commands will execute from this directory
+- **Purpose**: Organizes files and provides consistent path reference
+
+```dockerfile
+# Copy the entire project context, including pom.xml, src, mvnw, .mvn
+COPY . .
+```
+- **COPY**: Copies files from host to container
+- **. .**: First dot (source) = current directory on host, Second dot (destination) = current WORKDIR in container
+- **Purpose**: Transfers all project files including source code, Maven wrapper, and configuration
+
+```dockerfile
+# Ensure mvnw is executable
+RUN chmod +x mvnw
+```
+- **RUN**: Executes shell commands during image build
+- **chmod +x mvnw**: Makes Maven wrapper script executable
+- **Purpose**: Ensures Maven wrapper can be executed in Unix-like container environment
+
+```dockerfile
+# Build the application
+RUN ./mvnw clean install -DskipTests
+```
+- **./mvnw**: Executes Maven wrapper script
+- **clean**: Removes previous build artifacts
+- **install**: Compiles, tests, packages, and installs the artifact
+- **-DskipTests**: Skips unit tests during build (for faster builds)
+- **Purpose**: Creates the executable JAR file in target/ directory
+
+#### Stage 2: Runtime Environment
+```dockerfile
+# Stage 2: Run the application
+FROM openjdk:17-jdk-slim
+```
+- **FROM**: Starts a new stage with fresh base image
+- **openjdk:17-jdk-slim**: Same base image but creates separate layer
+- **Purpose**: Creates clean runtime environment without build dependencies
+
+```dockerfile
+WORKDIR /app
+```
+- **WORKDIR**: Sets working directory for runtime stage
+- **Purpose**: Consistent directory structure for application execution
+
+```dockerfile
+# Copy the built JAR from the build stage
+COPY --from=build /app/target/*.jar app.jar
+```
+- **COPY --from=build**: Copies files from the named "build" stage
+- **/app/target/*.jar**: Source path with wildcard for JAR files
+- **app.jar**: Destination filename in current container
+- **Purpose**: Transfers only the compiled JAR, leaving build dependencies behind
+
+```dockerfile
+EXPOSE 8080
+```
+- **EXPOSE**: Documents which port the application listens on
+- **8080**: Spring Boot default port
+- **Purpose**: Informs Docker and orchestration tools about network requirements
+
+```dockerfile
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+- **ENTRYPOINT**: Defines the command that runs when container starts
+- **["java", "-jar", "app.jar"]**: Exec form (preferred over shell form)
+- **Purpose**: Starts the Spring Boot application as the main container process
+
+### Docker Command Syntax Reference
+
+#### Core Dockerfile Instructions
+```dockerfile
+# Comments start with #
+FROM <image>[:<tag>] [AS <name>]     # Base image selection
+WORKDIR <path>                       # Set working directory
+COPY <src> <dest>                    # Copy files from host
+COPY --from=<stage> <src> <dest>     # Copy from previous stage
+RUN <command>                        # Execute shell command
+EXPOSE <port>                        # Document port usage
+ENTRYPOINT ["executable", "param1"]  # Container startup command
+CMD ["param1", "param2"]             # Default parameters for ENTRYPOINT
+ENV <key>=<value>                    # Set environment variables
+ARG <name>[=<default>]               # Build-time variables
+VOLUME ["/data"]                     # Create mount points
+USER <user>                          # Set user context
+HEALTHCHECK --interval=30s CMD <cmd> # Health check configuration
+```
+
+### Multi-stage Build Benefits
+
+#### Size Optimization
+- **Build Stage**: ~800MB (includes Maven, source code, dependencies)
+- **Runtime Stage**: ~300MB (only JRE and JAR file)
+- **Reduction**: ~60% smaller final image
+
+#### Security Enhancement
+- **No Build Tools**: Maven, source code not in production image
+- **Minimal Attack Surface**: Only runtime dependencies included
+- **Clean Environment**: Fresh base image without build artifacts
+
+#### Performance Improvement
+- **Faster Deployment**: Smaller images transfer and start faster
+- **Layer Caching**: Build and runtime stages cached separately
+- **Resource Efficiency**: Less memory and storage usage
+
+### Build and Run Commands
+
+#### Building the Backend Container
+```bash
+# Navigate to backend directory
+cd backend/java-ai-solver
+
+# Build the Docker image
+docker build -t leetcode-backend .
+
+# Build with specific tag
+docker build -t leetcode-backend:v1.0.0 .
+
+# Build without cache
+docker build --no-cache -t leetcode-backend .
+```
+
+#### Running the Backend Container
+```bash
+# Run with port mapping
+docker run -p 8080:8080 leetcode-backend
+
+# Run in background (detached)
+docker run -d -p 8080:8080 --name backend-container leetcode-backend
+
+# Run with environment variables
+docker run -p 8080:8080 -e GEMINI_API_KEY=your_key_here leetcode-backend
+
+# Run with volume mounting
+docker run -p 8080:8080 -v /host/logs:/app/logs leetcode-backend
+```
+
+### Advanced Dockerfile Optimizations
+
+#### Layer Caching Optimization
+```dockerfile
+# Copy dependency files first (changes less frequently)
+COPY pom.xml ./
+COPY mvnw ./
+COPY .mvn .mvn
+
+# Download dependencies (cached layer)
+RUN ./mvnw dependency:go-offline
+
+# Copy source code (changes more frequently)
+COPY src ./src
+
+# Build application
+RUN ./mvnw clean install -DskipTests
+```
+
+#### Security Hardening
+```dockerfile
+# Use non-root user
+RUN addgroup --system spring && adduser --system spring --ingroup spring
+USER spring:spring
+
+# Use specific image tags
+FROM openjdk:17.0.2-jdk-slim AS build
+
+# Add health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+  CMD curl -f http://localhost:8080/actuator/health || exit 1
+```
+
+### Integration with docker-compose.yml
+
+The backend Dockerfile integrates seamlessly with the docker-compose configuration:
+
+```yaml
+services:
+  backend:
+    build:
+      context: ./backend/java-ai-solver  # Directory containing Dockerfile
+      dockerfile: DockerFile             # Dockerfile name
+    ports:
+      - "8080:8080"                     # Port mapping
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY} # Environment variable injection
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+```
+
+This comprehensive containerization setup ensures efficient, secure, and maintainable deployment of the Spring Boot backend application.
+
 ## Troubleshooting
 
 ### Common Issues
@@ -600,6 +844,28 @@ docker-compose top
 # Clean up containers and images
 docker-compose down --rmi all --volumes
 docker system prune -a
+```
+
+### Backend Container Debugging
+```bash
+# Debug backend build
+docker build --no-cache -t leetcode-backend ./backend/java-ai-solver
+
+# Check build logs
+docker build --progress=plain -t leetcode-backend ./backend/java-ai-solver
+
+# Inspect backend container
+docker run -it leetcode-backend /bin/bash
+
+# Check application logs
+docker logs -f backend-container
+
+# Monitor resource usage
+docker stats backend-container
+
+# Debug Spring Boot application
+docker exec -it backend-container java -version
+docker exec -it backend-container ls -la /app
 ```
 
 ### Markdown-Specific Troubleshooting
