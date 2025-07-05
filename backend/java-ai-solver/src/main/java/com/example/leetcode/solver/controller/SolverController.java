@@ -1,8 +1,8 @@
-package com.leetcode.solver.controller;
+package com.example.leetcode.solver.controller;
 
-import com.leetcode.solver.model.ProblemRequest;
-import com.leetcode.solver.model.SolutionResponse;
-import com.leetcode.solver.service.AISolverService;
+import com.example.leetcode.solver.model.ProblemRequest;
+import com.example.leetcode.solver.model.SolutionResponse;
+import com.example.leetcode.solver.service.AISolverService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
+@CrossOrigin(origins = "http://localhost:3000")
 public class SolverController {
 
     @Autowired

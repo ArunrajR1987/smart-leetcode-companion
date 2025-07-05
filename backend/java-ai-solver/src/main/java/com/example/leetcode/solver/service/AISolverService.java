@@ -1,8 +1,8 @@
-package com.leetcode.solver.service;
+package com.example.leetcode.solver.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.leetcode.solver.model.SolutionResponse;
+import com.example.leetcode.solver.model.SolutionResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 

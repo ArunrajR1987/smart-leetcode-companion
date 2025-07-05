@@ -1,12 +1,12 @@
-package com.leetcode.solver.model;
+package com.example.leetcode.solver.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Data // Generates getters, setters, toString, equals, hashCode
-@NoArgsConstructor // Generates a no-argument constructor
-@AllArgsConstructor // Generates a constructor with all fields
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 public class SolutionResponse {
     private String code;
     private String explanation;

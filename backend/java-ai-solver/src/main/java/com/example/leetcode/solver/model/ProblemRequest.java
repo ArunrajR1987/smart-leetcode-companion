@@ -1,8 +1,8 @@
-package com.leetcode.solver.model;
+package com.example.leetcode.solver.model;
 
-import lombok.Data; // Requires Lombok dependency in pom.xml
+import lombok.Data;
 
-@Data // Generates getters, setters, toString, equals, hashCode
+@Data
 public class ProblemRequest {
     private String problemUrl;
     private String problemDescription;

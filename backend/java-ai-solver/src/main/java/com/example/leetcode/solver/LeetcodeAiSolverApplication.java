@@ -1,4 +1,4 @@
-package com.leetcode.solver;
+package com.example.leetcode.solver;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
