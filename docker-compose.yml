@@ -1,4 +1,4 @@
-version: '3.8'
+#version: '3.8'
 
 services:
   frontend:
@@ -28,9 +28,9 @@ services:
       # - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/leetcode_solver_db
       # - SPRING_DATASOURCE_USERNAME=user
       # - SPRING_DATASOURCE_PASSWORD=password
-    depends_on:
+    #depends_on:
       # - db # Uncomment if you add a database service
-      - frontend # Frontend depends on backend for API calls
+     # - frontend # Frontend depends on backend for API calls
 
   # Uncomment and configure if you add a PostgreSQL database
   # db:
